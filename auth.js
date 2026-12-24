@@ -1,5 +1,5 @@
 // EVE SSO PKCE flow — no client secret needed
-const CLIENT_ID = 'REPLACE_WITH_YOUR_CLIENT_ID';
+const CLIENT_ID = '4a58f786eb864ad18900336192f23dcc';
 const REDIRECT_URI = window.location.origin + window.location.pathname;
 const SCOPES = [
   'esi-assets.read_assets.v1',
