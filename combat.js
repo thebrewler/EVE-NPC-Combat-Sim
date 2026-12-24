@@ -8,8 +8,9 @@
  * Formula from CONTEXT.md, confirmed by pyfa-derived implementations.
  */
 function turretChanceToHit(range, optimal, falloff, transversal, turretSigRes, targetSig, tracking) {
+  const omega = transversal / range;  // 角速度
   const rangeTerm = Math.max(0, range - optimal) / falloff;
-  const trackingTerm = (transversal * turretSigRes) / (targetSig * tracking);
+  const trackingTerm = (omega * turretSigRes) / (targetSig * tracking);
   return Math.pow(0.5, rangeTerm * rangeTerm + trackingTerm * trackingTerm);
 }
 
