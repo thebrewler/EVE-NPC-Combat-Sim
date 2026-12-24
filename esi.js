@@ -133,3 +133,17 @@ export async function getShips(token, characterId, onProgress) {
 
   return ships;
 }
+
+export async function getFittings(token, characterId) {
+  const r = await fetch(
+    `https://esi.evetech.net/latest/characters/${characterId}/fittings/`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (r.status === 403) {
+    throw new Error('Missing esi-fittings.read_fittings.v1 scope');
+  }
+  if (!r.ok) {
+    throw new Error(`Fittings fetch failed: ${r.status}`);
+  }
+  return r.json();
+}
