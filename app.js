@@ -107,3 +107,58 @@ logoutBtn.onclick = () => {
 };
 
 init();
+
+// ========== NPC Combat Sim (ESI official) ==========
+document.getElementById('simulate')?.addEventListener('click', async () => {
+  const input = document.getElementById('npcTypeId').value.trim();
+  const out = document.getElementById('simOutput');
+  out.textContent = 'Loading...';
+
+  // 1. Extrair type_id (aceita número puro ou link everef)
+  let typeId;
+  const urlMatch = input.match(/types\/(\d+)/);
+  if (urlMatch) {
+    typeId = parseInt(urlMatch[1], 10);
+  } else if (/^\d+$/.test(input)) {
+    typeId = parseInt(input, 10);
+  } else {
+    out.textContent = 'Digite um type_id (ex: 37462) ou link do everef.net';
+    return;
+  }
+
+  try {
+    // 2. Buscar atributos do NPC via ESI oficial
+    const resp = await fetch(`https://esi.evetech.net/latest/universe/types/${typeId}/?datasource=tranquility`);
+    if (!resp.ok) throw new Error(`ESI retornou ${resp.status}`);
+    const typeData = await resp.json();
+
+    // 3. Extrair atributos dogma
+    const attrs = {};
+    (typeData.dogma_attributes || []).forEach(a => { attrs[a.attribute_id] = a.value; });
+
+    // 4. Construir camadas de HP do NPC
+    const npc = {
+      name: typeData.name,
+      typeId: typeId,
+      hpLayers: [
+        { hp: attrs[263] || 0, resonance: { em: attrs[271] || 1, thermal: attrs[272] || 1, kinetic: attrs[273] || 1, explosive: attrs[274] || 1 } },
+        { hp: attrs[265] || 0, resonance: { em: attrs[267] || 1, thermal: attrs[268] || 1, kinetic: attrs[269] || 1, explosive: attrs[270] || 1 } },
+        { hp: attrs[9] || 0, resonance: { em: attrs[113] || 1, thermal: attrs[114] || 1, kinetic: attrs[115] || 1, explosive: attrs[116] || 1 } },
+      ],
+      dpsProfile: { em: 10, thermal: 10, kinetic: 10, explosive: 10 }, // placeholder
+    };
+
+    // 5. Exibir resultado
+    out.textContent = JSON.stringify({
+      npc: npc.name,
+      typeId: npc.typeId,
+      shield: npc.hpLayers[0].hp,
+      armor: npc.hpLayers[1].hp,
+      structure: npc.hpLayers[2].hp,
+      attributesFound: Object.keys(attrs).length,
+    }, null, 2);
+
+  } catch (err) {
+    out.textContent = 'Erro: ' + err.message;
+  }
+});
