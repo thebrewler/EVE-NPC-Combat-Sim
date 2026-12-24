@@ -21,7 +21,8 @@ async function init() {
     return;
   }
 
-  const r = await fetch('https://esi.evetech.net/latest/verify/', {
+  // FIXED: verify endpoint is on login.eveonline.com, not esi.evetech.net
+  const r = await fetch('https://login.eveonline.com/v2/oauth/verify', {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!r.ok) {
