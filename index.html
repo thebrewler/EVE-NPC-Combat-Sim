@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EVE Combat Tool</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; margin-right: 0.5rem; }
+    pre { background: #f4f4f4; padding: 1rem; border-radius: 4px; overflow-x: auto; }
+    .hidden { display: none; }
+  </style></
+head>
+<body>
+  <h1>EVE Combat Tool</h1>
+  <p id="status">Loading...</p>
+  <button id="login" class="hidden">Login with EVE</button>
+  <button id="logout" class="hidden">Logout</button>
+  <pre id="output" class="hidden"></pre>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
