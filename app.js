@@ -1,4 +1,5 @@
 import { login, handleCallback, getValidToken } from './auth.js';
+import { getShips } from './esi.js';
 
 const statusEl = document.getElementById('status');
 const loginBtn = document.getElementById('login');
@@ -21,7 +22,6 @@ async function init() {
     return;
   }
 
-  // FIXED: verify endpoint is on login.eveonline.com, not esi.evetech.net
   const r = await fetch('https://login.eveonline.com/v2/oauth/verify', {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -35,7 +35,35 @@ async function init() {
   statusEl.textContent = `Logged in as ${data.CharacterName} (${data.CharacterID})`;
   logoutBtn.classList.remove('hidden');
   output.classList.remove('hidden');
-  output.textContent = JSON.stringify(data, null, 2);
+  output.textContent = 'Loading ships...';
+
+  try {
+    const ships = await getShips(token, data.CharacterID, (i, total) => {
+      output.textContent = `Loading ship data... ${i}/${total}`;
+    });
+    displayShips(ships);
+  } catch (e) {
+    output.textContent = 'Error loading ships: ' + e.message;
+    console.error(e);
+  }
+}
+
+function displayShips(ships) {
+  if (ships.length === 0) {
+    output.textContent = 'No ships found in hangars.';
+    return;
+  }
+
+  let text = `Found ${ships.length} ship types:\n\n`;
+  for (const ship of ships) {
+    text += `${ship.name} (type ${ship.typeId}) — ${ship.count}×\n`;
+    for (const item of ship.items) {
+      const state = item.is_singleton ? 'assembled' : 'packaged';
+      text += `  • location ${item.location_id} [${item.location_flag}] (${state})\n`;
+    }
+    text += '\n';
+  }
+  output.textContent = text;
 }
 
 loginBtn.onclick = () => login();
