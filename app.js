@@ -38,8 +38,8 @@ async function init() {
   output.textContent = 'Loading ships...';
 
   try {
-    const ships = await getShips(token, data.CharacterID, (i, total) => {
-      output.textContent = `Loading ship data... ${i}/${total}`;
+    const ships = await getShips(token, data.CharacterID, (i, total, phase) => {
+      output.textContent = `Loading ${phase}... ${i}/${total}`;
     });
     displayShips(ships);
   } catch (e) {
