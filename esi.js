@@ -147,3 +147,74 @@ export async function getFittings(token, characterId) {
   }
   return r.json();
 }
+
+// Attribute ID → name map (the ~20 that matter for combat)
+const ATTRIBUTES = {
+  9:   'structureHP',
+  263: 'shieldCapacity',
+  265: 'armorHP',
+  271: 'shieldEmDamageResonance',
+  272: 'shieldThermalDamageResonance',
+  273: 'shieldKineticDamageResonance',
+  274: 'shieldExplosiveDamageResonance',
+  267: 'armorEmDamageResonance',
+  268: 'armorThermalDamageResonance',
+  269: 'armorKineticDamageResonance',
+  270: 'armorExplosiveDamageResonance',
+  113: 'emDamageResonance',
+  114: 'thermalDamageResonance',
+  115: 'kineticDamageResonance',
+  116: 'explosiveDamageResonance',
+  37:  'maxVelocity',
+  552: 'signatureRadius',
+  482: 'capacitorCapacity',
+  283: 'droneBandwidth',
+  284: 'droneCapacity',
+};
+
+export function extractShipStats(typeInfo) {
+  const attrs = {};
+  for (const { attribute_id, value } of typeInfo.dogma_attributes || []) {
+    const name = ATTRIBUTES[attribute_id];
+    if (name) attrs[name] = value;
+  }
+
+  const shield = attrs.shieldCapacity || 0;
+  const armor = attrs.armorHP || 0;
+  const structure = attrs.structureHP || 0;
+
+  const shieldRes = {
+    em: attrs.shieldEmDamageResonance ?? 1,
+    thermal: attrs.shieldThermalDamageResonance ?? 1,
+    kinetic: attrs.shieldKineticDamageResonance ?? 1,
+    explosive: attrs.shieldExplosiveDamageResonance ?? 1,
+  };
+  const armorRes = {
+    em: attrs.armorEmDamageResonance ?? 1,
+    thermal: attrs.armorThermalDamageResonance ?? 1,
+    kinetic: attrs.armorKineticDamageResonance ?? 1,
+    explosive: attrs.armorExplosiveDamageResonance ?? 1,
+  };
+  const structRes = {
+    em: attrs.emDamageResonance ?? 1,
+    thermal: attrs.thermalDamageResonance ?? 1,
+    kinetic: attrs.kineticDamageResonance ?? 1,
+    explosive: attrs.explosiveDamageResonance ?? 1,
+  };
+
+  // EHP = sum of (layer HP / average resonance of that layer)
+  const avg = (r) => (r.em + r.thermal + r.kinetic + r.explosive) / 4;
+  const ehp =
+    shield / avg(shieldRes) +
+    armor / avg(armorRes) +
+    structure / avg(structRes);
+
+  return {
+    shield, armor, structure,
+    shieldRes, armorRes, structRes,
+    speed: attrs.maxVelocity || 0,
+    signature: attrs.signatureRadius || 0,
+    capacitor: attrs.capacitorCapacity || 0,
+    ehp: Math.round(ehp),
+  };
+}
