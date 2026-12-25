@@ -130,3 +130,18 @@ function simulateStaticBattle(player, npc) {
 
   return { winner, playerTtk, npcTtk };
 }
+
+// Perfil de dano por facção (fonte: EVE University Wiki)
+const FACTION_DAMAGE_PROFILES = {
+  'Guristas Pirates':    { kinetic: 0.79, thermal: 0.18 },
+  'Blood Raiders':       { em: 0.50, thermal: 0.48 },
+  'Angel Cartel':        { explosive: 0.62, kinetic: 0.22 },
+  'Sansha\'s Nation':    { em: 0.53, thermal: 0.47 },
+  'Serpentis':           { thermal: 0.55, kinetic: 0.45 },
+  'Mordu\'s Legion':     { kinetic: 0.70, thermal: 0.30 },
+  'Amarr Empire':        { em: 0.47, thermal: 0.42 },
+  'Caldari State':       { kinetic: 0.51, thermal: 0.48 },
+  'Minmatar Republic':   { explosive: 0.50, kinetic: 0.31 },
+  'Gallente Federation': { kinetic: 0.60, thermal: 0.39 },
+  'Triglavian Collective': { thermal: 0.60, explosive: 0.40 },
+};

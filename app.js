@@ -114,7 +114,7 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
   const out = document.getElementById('simOutput');
   out.textContent = 'Loading...';
 
-  // 1. Extrair type_id (aceita número puro ou link everef)
+  // 1. Extrair type_id
   let typeId;
   const urlMatch = input.match(/types\/(\d+)/);
   if (urlMatch) {
@@ -127,7 +127,7 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
   }
 
   try {
-    // 2. Buscar atributos do NPC via ESI oficial
+    // 2. Buscar atributos do NPC via ESI
     const resp = await fetch(`https://esi.evetech.net/latest/universe/types/${typeId}/?datasource=tranquility`);
     if (!resp.ok) throw new Error(`ESI retornou ${resp.status}`);
     const typeData = await resp.json();
@@ -145,17 +145,47 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
         { hp: attrs[265] || 0, resonance: { em: attrs[267] || 1, thermal: attrs[268] || 1, kinetic: attrs[269] || 1, explosive: attrs[270] || 1 } },
         { hp: attrs[9] || 0, resonance: { em: attrs[113] || 1, thermal: attrs[114] || 1, kinetic: attrs[115] || 1, explosive: attrs[116] || 1 } },
       ],
-      dpsProfile: { em: 10, thermal: 10, kinetic: 10, explosive: 10 }, // placeholder
+      dpsProfile: { em: 10, thermal: 10, kinetic: 10, explosive: 10 },
     };
 
-    // 5. Exibir resultado
+    // 5. Buscar group info para determinar facção
+    const groupResp = await fetch(`https://esi.evetech.net/latest/universe/groups/${typeData.group_id}/?datasource=tranquility`);
+    const groupData = await groupResp.json();
+
+    // 6. Tentar corresponder facção
+    for (const [faction, profile] of Object.entries(FACTION_DAMAGE_PROFILES)) {
+      if (groupData.name.includes(faction) || typeData.name.includes(faction)) {
+        npc.dpsProfile = profile;
+        break;
+      }
+    }
+
+    // 7. Construir perfil do jogador (placeholder — será refinado depois)
+    const player = {
+      hpLayers: [
+        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
+        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
+        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
+      ],
+      dpsProfile: { em: 50, thermal: 50, kinetic: 50, explosive: 50 },
+    };
+
+    // 8. Simular batalha estática
+    const result = simulateStaticBattle(player, npc);
+
+    // 9. Exibir resultado
     out.textContent = JSON.stringify({
       npc: npc.name,
       typeId: npc.typeId,
       shield: npc.hpLayers[0].hp,
       armor: npc.hpLayers[1].hp,
       structure: npc.hpLayers[2].hp,
-      attributesFound: Object.keys(attrs).length,
+      dpsProfile: npc.dpsProfile,
+      result: {
+        winner: result.winner,
+        playerTtk: result.playerTtk === Infinity ? 'Infinity' : result.playerTtk.toFixed(1) + 's',
+        npcTtk: result.npcTtk === Infinity ? 'Infinity' : result.npcTtk.toFixed(1) + 's',
+      },
     }, null, 2);
 
   } catch (err) {
