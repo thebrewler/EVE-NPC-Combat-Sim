@@ -150,47 +150,51 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
       dpsProfile: null,
     };
 
-    // 5. Try everef ref-data for real damage profile
-    try {
-      const refResp = await fetch(`https://ref-data.everef.net/types/${typeId}`);
-      if (refResp.ok) {
-        const refData = await refResp.json();
-        // ref-data types may include dogma_attributes with damage values
-        const refAttrs = {};
-        (refData.dogma_attributes || []).forEach(a => { refAttrs[a.attribute_id] = a.value; });
-        // Damage attributes: 114=EM, 118=Thermal, 117=Kinetic, 116=Explosive
-        const em = refAttrs[114] || 0;
-        const thermal = refAttrs[118] || 0;
-        const kinetic = refAttrs[117] || 0;
-        const explosive = refAttrs[116] || 0;
-        const total = em + thermal + kinetic + explosive;
-        if (total > 0) {
-          npc.dpsProfile = {
-            em: em / total,
-            thermal: thermal / total,
-            kinetic: kinetic / total,
-            explosive: explosive / total,
-          };
-        }
-      }
-    } catch (e) {
-      console.warn('everef ref-data falhou:', e);
-    }
+// 5. Ler atributos de dano do typeData (já obtido do ESI)
+// Atributos: 114=EM, 116=Explosive, 117=Kinetic, 118=Thermal
+// 51=rate of fire (ms), 64=damage modifier
+const emDmg = attrs[114] || 0;
+const expDmg = attrs[116] || 0;
+const kinDmg = attrs[117] || 0;
+const thDmg = attrs[118] || 0;
+const rof = attrs[51] || 0;      // Rate of fire em milissegundos
+const dmgMod = attrs[64] || 0;   // Damage modifier
 
-    // 6. Fallback: faction table
-    if (!npc.dpsProfile) {
-      const groupResp = await fetch(`https://esi.evetech.net/latest/universe/groups/${typeData.group_id}/?datasource=tranquility`);
-      const groupData = await groupResp.json();
-      for (const [faction, profile] of Object.entries(FACTION_DAMAGE_PROFILES)) {
-        if (groupData.name.includes(faction) || typeData.name.includes(faction)) {
-          npc.dpsProfile = profile;
-          break;
-        }
-      }
-      if (!npc.dpsProfile) {
-        npc.dpsProfile = { em: 0.25, thermal: 0.25, kinetic: 0.25, explosive: 0.25 };
-      }
+let npcDpsProfile = null;
+
+// Se todos os atributos de dano existirem, calcular DPS real
+if (rof > 0 && dmgMod > 0 && (emDmg + expDmg + kinDmg + thDmg) > 0) {
+  const rofSeconds = rof / 1000;  // Converter ms para segundos
+  npcDpsProfile = {
+    em: (emDmg * dmgMod) / rofSeconds,
+    thermal: (thDmg * dmgMod) / rofSeconds,
+    kinetic: (kinDmg * dmgMod) / rofSeconds,
+    explosive: (expDmg * dmgMod) / rofSeconds,
+  };
+}
+
+// Fallback: tabela de facções (apenas quando atributos de arma estão ausentes)
+if (!npcDpsProfile) {
+  const groupResp = await fetch(`https://esi.evetech.net/latest/universe/groups/${typeData.group_id}/?datasource=tranquility`);
+  const groupData = await groupResp.json();
+  for (const [faction, profile] of Object.entries(FACTION_DAMAGE_PROFILES)) {
+    if (groupData.name.includes(faction) || typeData.name.includes(faction)) {
+      // Converter proporções da facção para DPS aproximado (assumindo 100 DPS total como placeholder)
+      npcDpsProfile = {
+        em: (profile.em || 0) * 100,
+        thermal: (profile.thermal || 0) * 100,
+        kinetic: (profile.kinetic || 0) * 100,
+        explosive: (profile.explosive || 0) * 100,
+      };
+      break;
     }
+  }
+  if (!npcDpsProfile) {
+    npcDpsProfile = { em: 25, thermal: 25, kinetic: 25, explosive: 25 };
+  }
+}
+
+npc.dpsProfile = npcDpsProfile;
 
     // 7. Build player from selected ship
     const selectedTypeId = parseInt(playerShipSelect.value, 10);
