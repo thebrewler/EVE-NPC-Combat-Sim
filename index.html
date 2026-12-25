@@ -9,6 +9,7 @@
     button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; margin-right: 0.5rem; }
     pre { background: #f4f4f4; padding: 1rem; border-radius: 4px; overflow-x: auto; }
     .hidden { display: none; }
+    select { padding: 0.4rem; font-size: 1rem; margin-bottom: 0.5rem; }
   </style>
   <link rel="icon" href="data:,">
 </head>
@@ -20,7 +21,13 @@
 
   <hr>
   <h2>NPC Combat Sim</h2>
-  <p>Digite o type_id do NPC (ex: 37462) ou cole um link do everef.net:</p>
+
+  <p>Choose your ship:</p>
+  <select id="playerShip">
+    <option value="">-- Login and load ships first --</option>
+  </select>
+
+  <p>NPC type_id (e.g. 37462) or everef.net URL:</p>
   <input id="npcTypeId" type="text" placeholder="37462 ou https://everef.net/types/37462" style="width: 100%; padding: 0.5rem; margin-bottom: 0.5rem;">
   <button id="simulate">Simulate</button>
   <pre id="simOutput"></pre>

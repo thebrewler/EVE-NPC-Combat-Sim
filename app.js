@@ -5,6 +5,9 @@ const statusEl = document.getElementById('status');
 const loginBtn = document.getElementById('login');
 const logoutBtn = document.getElementById('logout');
 const output = document.getElementById('output');
+const playerShipSelect = document.getElementById('playerShip');
+
+let statsByType = new Map();
 
 async function init() {
   try {
@@ -43,7 +46,7 @@ async function init() {
     });
 
     output.textContent = 'Loading ship stats...';
-    const statsByType = new Map();
+    statsByType = new Map();
     for (const ship of ships) {
       try {
         const typeInfo = await getType(ship.typeId);
@@ -51,6 +54,15 @@ async function init() {
       } catch (e) {
         console.warn(`Could not extract stats for ${ship.name}:`, e);
       }
+    }
+
+    // Populate player ship dropdown
+    playerShipSelect.innerHTML = '<option value="">-- Select a ship --</option>';
+    for (const ship of ships) {
+      const opt = document.createElement('option');
+      opt.value = ship.typeId;
+      opt.textContent = `${ship.name} (type ${ship.typeId})`;
+      playerShipSelect.appendChild(opt);
     }
 
     displayShips(ships, statsByType);
@@ -71,22 +83,14 @@ function displayShips(ships, statsByType) {
   }
 
   let text = `Found ${ships.length} ship types:\n\n`;
-
   for (const ship of ships) {
     const s = statsByType.get(ship.typeId);
     text += `${ship.name} (type ${ship.typeId}) — ${ship.count}×\n`;
-
     if (s) {
       text += `  EHP:       ${s.ehp.toLocaleString()} (base, no skills/modules)\n`;
-      text += `  Shield:    ${s.shield} HP  ` +
-        `(EM ${pct(s.shieldRes.em)}% / TH ${pct(s.shieldRes.thermal)}% / ` +
-        `KI ${pct(s.shieldRes.kinetic)}% / EX ${pct(s.shieldRes.explosive)}%)\n`;
-      text += `  Armor:     ${s.armor} HP  ` +
-        `(EM ${pct(s.armorRes.em)}% / TH ${pct(s.armorRes.thermal)}% / ` +
-        `KI ${pct(s.armorRes.kinetic)}% / EX ${pct(s.armorRes.explosive)}%)\n`;
-      text += `  Structure: ${s.structure} HP  ` +
-        `(EM ${pct(s.structRes.em)}% / TH ${pct(s.structRes.thermal)}% / ` +
-        `KI ${pct(s.structRes.kinetic)}% / EX ${pct(s.structRes.explosive)}%)\n`;
+      text += `  Shield:    ${s.shield} HP  (EM ${pct(s.shieldRes.em)}% / TH ${pct(s.shieldRes.thermal)}% / KI ${pct(s.shieldRes.kinetic)}% / EX ${pct(s.shieldRes.explosive)}%)\n`;
+      text += `  Armor:     ${s.armor} HP  (EM ${pct(s.armorRes.em)}% / TH ${pct(s.armorRes.thermal)}% / KI ${pct(s.armorRes.kinetic)}% / EX ${pct(s.armorRes.explosive)}%)\n`;
+      text += `  Structure: ${s.structure} HP  (EM ${pct(s.structRes.em)}% / TH ${pct(s.structRes.thermal)}% / KI ${pct(s.structRes.kinetic)}% / EX ${pct(s.structRes.explosive)}%)\n`;
       text += `  Speed:     ${Math.round(s.speed)} m/s\n`;
       text += `  Signature: ${s.signature} m\n`;
       text += `  Capacitor: ${Math.round(s.capacitor)} GJ\n`;
@@ -95,7 +99,6 @@ function displayShips(ships, statsByType) {
     }
     text += '\n';
   }
-
   output.textContent = text;
 }
 
@@ -113,7 +116,7 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
   const out = document.getElementById('simOutput');
   out.textContent = 'Loading...';
 
-  // 1. Extrair type_id
+  // 1. Extract type_id
   let typeId;
   const urlMatch = input.match(/types\/(\d+)/);
   if (urlMatch) {
@@ -126,16 +129,16 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
   }
 
   try {
-    // 2. Buscar atributos do NPC via ESI
+    // 2. Fetch NPC type from ESI
     const resp = await fetch(`https://esi.evetech.net/latest/universe/types/${typeId}/?datasource=tranquility`);
     if (!resp.ok) throw new Error(`ESI retornou ${resp.status}`);
     const typeData = await resp.json();
 
-    // 3. Extrair atributos dogma
+    // 3. Extract dogma attributes
     const attrs = {};
     (typeData.dogma_attributes || []).forEach(a => { attrs[a.attribute_id] = a.value; });
 
-    // 4. Construir camadas de HP do NPC
+    // 4. Build NPC HP layers
     const npc = {
       name: typeData.name,
       typeId: typeId,
@@ -144,42 +147,82 @@ document.getElementById('simulate')?.addEventListener('click', async () => {
         { hp: attrs[265] || 0, resonance: { em: attrs[267] || 1, thermal: attrs[268] || 1, kinetic: attrs[269] || 1, explosive: attrs[270] || 1 } },
         { hp: attrs[9] || 0, resonance: { em: attrs[113] || 1, thermal: attrs[114] || 1, kinetic: attrs[115] || 1, explosive: attrs[116] || 1 } },
       ],
-      dpsProfile: { em: 10, thermal: 10, kinetic: 10, explosive: 10 },
+      dpsProfile: null,
     };
 
-    // 5. Buscar group info para determinar facção
-    const groupResp = await fetch(`https://esi.evetech.net/latest/universe/groups/${typeData.group_id}/?datasource=tranquility`);
-    const groupData = await groupResp.json();
+    // 5. Try everef ref-data for real damage profile
+    try {
+      const refResp = await fetch(`https://ref-data.everef.net/types/${typeId}`);
+      if (refResp.ok) {
+        const refData = await refResp.json();
+        // ref-data types may include dogma_attributes with damage values
+        const refAttrs = {};
+        (refData.dogma_attributes || []).forEach(a => { refAttrs[a.attribute_id] = a.value; });
+        // Damage attributes: 114=EM, 118=Thermal, 117=Kinetic, 116=Explosive
+        const em = refAttrs[114] || 0;
+        const thermal = refAttrs[118] || 0;
+        const kinetic = refAttrs[117] || 0;
+        const explosive = refAttrs[116] || 0;
+        const total = em + thermal + kinetic + explosive;
+        if (total > 0) {
+          npc.dpsProfile = {
+            em: em / total,
+            thermal: thermal / total,
+            kinetic: kinetic / total,
+            explosive: explosive / total,
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('everef ref-data falhou:', e);
+    }
 
-    // 6. Tentar corresponder facção
-    for (const [faction, profile] of Object.entries(FACTION_DAMAGE_PROFILES)) {
-      if (groupData.name.includes(faction) || typeData.name.includes(faction)) {
-        npc.dpsProfile = profile;
-        break;
+    // 6. Fallback: faction table
+    if (!npc.dpsProfile) {
+      const groupResp = await fetch(`https://esi.evetech.net/latest/universe/groups/${typeData.group_id}/?datasource=tranquility`);
+      const groupData = await groupResp.json();
+      for (const [faction, profile] of Object.entries(FACTION_DAMAGE_PROFILES)) {
+        if (groupData.name.includes(faction) || typeData.name.includes(faction)) {
+          npc.dpsProfile = profile;
+          break;
+        }
+      }
+      if (!npc.dpsProfile) {
+        npc.dpsProfile = { em: 0.25, thermal: 0.25, kinetic: 0.25, explosive: 0.25 };
       }
     }
 
-    // 7. Construir perfil do jogador (placeholder — será refinado depois)
+    // 7. Build player from selected ship
+    const selectedTypeId = parseInt(playerShipSelect.value, 10);
+    const playerStats = statsByType.get(selectedTypeId);
+    if (!playerStats) {
+      out.textContent = 'Selecione uma nave primeiro (faça login e carregue as naves).';
+      return;
+    }
+
     const player = {
       hpLayers: [
-        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
-        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
-        { hp: 1000, resonance: { em: 1, thermal: 1, kinetic: 1, explosive: 1 } },
+        { hp: playerStats.shield, resonance: playerStats.shieldRes },
+        { hp: playerStats.armor, resonance: playerStats.armorRes },
+        { hp: playerStats.structure, resonance: playerStats.structRes },
       ],
-      dpsProfile: { em: 50, thermal: 50, kinetic: 50, explosive: 50 },
+      dpsProfile: { em: 50, thermal: 50, kinetic: 50, explosive: 50 }, // placeholder until weapon data added
     };
 
-    // 8. Simular batalha estática
+    // 8. Simulate
     const result = simulateStaticBattle(player, npc);
 
-    // 9. Exibir resultado
+    // 9. Display
     out.textContent = JSON.stringify({
       npc: npc.name,
       typeId: npc.typeId,
-      shield: npc.hpLayers[0].hp,
-      armor: npc.hpLayers[1].hp,
-      structure: npc.hpLayers[2].hp,
-      dpsProfile: npc.dpsProfile,
+      npcHP: {
+        shield: npc.hpLayers[0].hp,
+        armor: npc.hpLayers[1].hp,
+        structure: npc.hpLayers[2].hp,
+      },
+      npcDpsProfile: npc.dpsProfile,
+      playerShip: playerShipSelect.options[playerShipSelect.selectedIndex].text,
       result: {
         winner: result.winner,
         playerTtk: result.playerTtk === Infinity ? 'Infinity' : result.playerTtk.toFixed(1) + 's',

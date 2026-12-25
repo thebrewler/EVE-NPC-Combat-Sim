@@ -1,8 +1,6 @@
 // combat.js — EVE NPC Combat Sim
-// Ported from CONTEXT.md + corrected per pyfa/EVE mechanics
 
 // ========== TURRET ==========
-
 function turretChanceToHit(range, optimal, falloff, transversal, turretSigRes, targetSig, tracking) {
   const omega = transversal / range;
   const rangeTerm = Math.max(0, range - optimal) / falloff;
@@ -23,12 +21,9 @@ function turretDamageMultiplier(chanceToHit) {
 }
 
 // ========== MISSILE ==========
-
 function missileApplicationFactor(targetSig, explosionRadius, targetVelocity, explosionVelocity, drf) {
   const factors = [1];
-  if (explosionRadius > 0) {
-    factors.push(targetSig / explosionRadius);
-  }
+  if (explosionRadius > 0) factors.push(targetSig / explosionRadius);
   if (targetVelocity > 0 && explosionVelocity > 0 && explosionRadius > 0) {
     const speedTerm = Math.pow(
       (explosionVelocity * targetSig) / (explosionRadius * targetVelocity),
@@ -39,15 +34,13 @@ function missileApplicationFactor(targetSig, explosionRadius, targetVelocity, ex
   return Math.min(...factors);
 }
 
-// ========== PLAYER ORBIT SPEED ==========
-
+// ========== ORBIT SPEED ==========
 function playerOrbitSpeed(maxVelocity, orbitRange) {
   if (orbitRange >= 1000) return maxVelocity;
   return maxVelocity * (orbitRange / 1000);
 }
 
 // ========== TTK ==========
-
 function ttkPassive(targetHpLayers, incomingDpsProfile) {
   let totalTtk = 0;
   for (const layer of targetHpLayers) {
@@ -68,23 +61,7 @@ function ttkWithActiveTank(passiveEhp, incomingDps, repRate) {
   return passiveEhp / (incomingDps - repRate);
 }
 
-// ========== NPC DAMAGE PROFILES (old, kept for reference) ==========
-
-const DAMAGE_PROFILES = {
-  'Blood Raiders':   { em: 0.5, thermal: 0.5 },
-  'Sansha':          { em: 0.5, thermal: 0.5 },
-  'Guristas':        { kinetic: 0.5, thermal: 0.5 },
-  'Angel Cartel':    { explosive: 0.5, kinetic: 0.5 },
-  'Serpentis':       { thermal: 0.5, kinetic: 0.5 },
-  'Rogue Drones':    { em: 0.25, thermal: 0.25, kinetic: 0.25, explosive: 0.25 },
-  'Sleepers':        { em: 0.25, thermal: 0.25, kinetic: 0.25, explosive: 0.25 },
-  'Triglavian':      { thermal: 0.5, explosive: 0.5 },
-  'Mordus Legion':   { kinetic: 0.5, thermal: 0.5 },
-  'ORE':             { kinetic: 0.5, thermal: 0.5 },
-};
-
-// ========== FACTION DAMAGE PROFILES (EVE University Wiki) ==========
-
+// ========== FACTION FALLBACK ==========
 const FACTION_DAMAGE_PROFILES = {
   'Guristas Pirates':    { kinetic: 0.79, thermal: 0.18 },
   'Blood Raiders':       { em: 0.50, thermal: 0.48 },
@@ -99,8 +76,7 @@ const FACTION_DAMAGE_PROFILES = {
   'Triglavian Collective': { thermal: 0.60, explosive: 0.40 },
 };
 
-// ========== STATIC BATTLE SIM ==========
-
+// ========== STATIC BATTLE ==========
 function simulateStaticBattle(player, npc) {
   const playerTtk = ttkPassive(npc.hpLayers, player.dpsProfile);
   const npcTtk = ttkPassive(player.hpLayers, npc.dpsProfile);
