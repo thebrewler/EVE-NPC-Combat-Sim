@@ -61,7 +61,6 @@ async function init() {
 }
 
 function pct(resonance) {
-  // resonance 0.1 = 90% resist, 1.0 = 0% resist
   return Math.round((1 - resonance) * 100);
 }
 
@@ -108,7 +107,7 @@ logoutBtn.onclick = () => {
 
 init();
 
-// ========== NPC Combat Sim (ESI official) ==========
+// ========== NPC Combat Sim ==========
 document.getElementById('simulate')?.addEventListener('click', async () => {
   const input = document.getElementById('npcTypeId').value.trim();
   const out = document.getElementById('simOutput');

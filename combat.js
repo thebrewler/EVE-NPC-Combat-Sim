@@ -3,23 +3,13 @@
 
 // ========== TURRET ==========
 
-/**
- * Chance to hit for turrets.
- * Formula from CONTEXT.md, confirmed by pyfa-derived implementations.
- */
 function turretChanceToHit(range, optimal, falloff, transversal, turretSigRes, targetSig, tracking) {
-  const omega = transversal / range;  // 角速度
+  const omega = transversal / range;
   const rangeTerm = Math.max(0, range - optimal) / falloff;
   const trackingTerm = (omega * turretSigRes) / (targetSig * tracking);
   return Math.pow(0.5, rangeTerm * rangeTerm + trackingTerm * trackingTerm);
 }
 
-/**
- * Expected damage multiplier for turrets, given chance-to-hit.
- * CRITICAL: chance-to-hit is NOT the damage multiplier.
- * EVE rolls 0.5–1.5 per hit; 1% of shots are wrecking (3x).
- * Formula from pyfa / EVE University, confirmed by multiple implementations.
- */
 function turretDamageMultiplier(chanceToHit) {
   const wreckingChance = Math.min(chanceToHit, 0.01);
   const wreckingPart = wreckingChance * 3;
@@ -34,11 +24,6 @@ function turretDamageMultiplier(chanceToHit) {
 
 // ========== MISSILE ==========
 
-/**
- * Applied damage factor for missiles.
- * Formula: min(1, S/E, (S*Ve/(E*Vt))^drf)
- * drf = aoeDamageReductionFactor (attr 1353) on the CHARGE, typically 0.6–0.9.
- */
 function missileApplicationFactor(targetSig, explosionRadius, targetVelocity, explosionVelocity, drf) {
   const factors = [1];
   if (explosionRadius > 0) {
@@ -56,10 +41,6 @@ function missileApplicationFactor(targetSig, explosionRadius, targetVelocity, ex
 
 // ========== PLAYER ORBIT SPEED ==========
 
-/**
- * Approximation from CONTEXT.md.
- * At >= 1000m orbit, assume full speed; below that, scale linearly.
- */
 function playerOrbitSpeed(maxVelocity, orbitRange) {
   if (orbitRange >= 1000) return maxVelocity;
   return maxVelocity * (orbitRange / 1000);
@@ -67,11 +48,6 @@ function playerOrbitSpeed(maxVelocity, orbitRange) {
 
 // ========== TTK ==========
 
-/**
- * Passive TTK (no active tank).
- * effectiveDps = sum of (dps * resonance) across damage types.
- * resonance: 0.1 = 90% resist, 1.0 = 0% resist.
- */
 function ttkPassive(targetHpLayers, incomingDpsProfile) {
   let totalTtk = 0;
   for (const layer of targetHpLayers) {
@@ -87,16 +63,12 @@ function ttkPassive(targetHpLayers, incomingDpsProfile) {
   return totalTtk;
 }
 
-/**
- * TTK with active tank.
- * If repRate >= incomingDps, target is immortal (Infinity).
- */
 function ttkWithActiveTank(passiveEhp, incomingDps, repRate) {
   if (repRate >= incomingDps) return Infinity;
   return passiveEhp / (incomingDps - repRate);
 }
 
-// ========== NPC DAMAGE PROFILES ==========
+// ========== NPC DAMAGE PROFILES (old, kept for reference) ==========
 
 const DAMAGE_PROFILES = {
   'Blood Raiders':   { em: 0.5, thermal: 0.5 },
@@ -111,27 +83,8 @@ const DAMAGE_PROFILES = {
   'ORE':             { kinetic: 0.5, thermal: 0.5 },
 };
 
-// ========== STATIC BATTLE SIM ==========
+// ========== FACTION DAMAGE PROFILES (EVE University Wiki) ==========
 
-/**
- * Compare player TTK on NPC vs NPC TTK on player.
- * Returns { winner, playerTtk, npcTtk }.
- */
-function simulateStaticBattle(player, npc) {
-  // player: { hpLayers, dpsProfile, activeRep }
-  // npc:    { hpLayers, dpsProfile, activeRep }
-
-  const playerTtk = ttkPassive(npc.hpLayers, player.dpsProfile);
-  const npcTtk = ttkPassive(player.hpLayers, npc.dpsProfile);
-
-  let winner = 'draw';
-  if (playerTtk < npcTtk) winner = 'player';
-  else if (npcTtk < playerTtk) winner = 'npc';
-
-  return { winner, playerTtk, npcTtk };
-}
-
-// Perfil de dano por facção (fonte: EVE University Wiki)
 const FACTION_DAMAGE_PROFILES = {
   'Guristas Pirates':    { kinetic: 0.79, thermal: 0.18 },
   'Blood Raiders':       { em: 0.50, thermal: 0.48 },
@@ -145,3 +98,16 @@ const FACTION_DAMAGE_PROFILES = {
   'Gallente Federation': { kinetic: 0.60, thermal: 0.39 },
   'Triglavian Collective': { thermal: 0.60, explosive: 0.40 },
 };
+
+// ========== STATIC BATTLE SIM ==========
+
+function simulateStaticBattle(player, npc) {
+  const playerTtk = ttkPassive(npc.hpLayers, player.dpsProfile);
+  const npcTtk = ttkPassive(player.hpLayers, npc.dpsProfile);
+
+  let winner = 'draw';
+  if (playerTtk < npcTtk) winner = 'player';
+  else if (npcTtk < playerTtk) winner = 'npc';
+
+  return { winner, playerTtk, npcTtk };
+}

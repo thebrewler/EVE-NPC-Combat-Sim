@@ -9,19 +9,22 @@
     button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; margin-right: 0.5rem; }
     pre { background: #f4f4f4; padding: 1rem; border-radius: 4px; overflow-x: auto; }
     .hidden { display: none; }
-  </style></
-head>
+  </style>
+  <link rel="icon" href="data:,">
+</head>
 <body>
   <h1>EVE Combat Tool</h1>
   <p id="status">Loading...</p>
   <button id="login" class="hidden">Login with EVE</button>
   <button id="logout" class="hidden">Logout</button>
-<hr>
-<h2>NPC Combat Sim</h2>
-<p>Digite o type_id do NPC (ex: 37462) ou cole um link do everef.net:</p>
-<input id="npcTypeId" type="text" placeholder="37462 ou https://everef.net/types/37462" style="width: 100%; padding: 0.5rem; margin-bottom: 0.5rem;">
-<button id="simulate">Simulate</button>
-<pre id="simOutput"></pre>
+
+  <hr>
+  <h2>NPC Combat Sim</h2>
+  <p>Digite o type_id do NPC (ex: 37462) ou cole um link do everef.net:</p>
+  <input id="npcTypeId" type="text" placeholder="37462 ou https://everef.net/types/37462" style="width: 100%; padding: 0.5rem; margin-bottom: 0.5rem;">
+  <button id="simulate">Simulate</button>
+  <pre id="simOutput"></pre>
+
   <pre id="output" class="hidden"></pre>
   <script src="combat.js"></script>
   <script type="module" src="app.js"></script>
